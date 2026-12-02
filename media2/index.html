@@ -251,6 +251,8 @@
   <div class="list-panel" id="listPanel">
     <div class="list-head">
       <span id="listCount">共 0 个文件</span>
+      <span style="flex:1"></span>
+      <button id="restoreDirBtn" style="display:none">恢复上次文件夹</button>
       <button id="clearBtn">清空列表</button>
     </div>
     <ul id="fileList"></ul>
@@ -262,7 +264,6 @@
   </div>
   <div class="hint" id="dirHint" style="display:none">
     已保存 <b id="dirCount">0</b> 个文件夹：<span id="dirNames"></span>
-    <button class="mini" id="restoreBtn" style="display:none">恢复上次文件夹</button>
   </div>
 </div>
 
@@ -545,7 +546,7 @@
     box.style.display = "";
     document.getElementById("dirCount").textContent = savedDirs.length;
     document.getElementById("dirNames").textContent = savedDirs.map(function(d){ return d.name; }).join("、");
-    var btn = document.getElementById("restoreBtn");
+    var btn = document.getElementById("restoreDirBtn");
     if(pendingDirs.length){
       btn.style.display = "";
       btn.textContent = "恢复上次文件夹（"+pendingDirs.length+"）";
@@ -662,7 +663,7 @@
       });
     });
   });
-  document.getElementById("restoreBtn").addEventListener("click", function(){
+  document.getElementById("restoreDirBtn").addEventListener("click", function(){
     var todo = pendingDirs.slice();
     if(!todo.length) return;
     var reqs = todo.map(function(d){
