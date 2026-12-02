@@ -535,6 +535,7 @@
         };
         r.onsuccess = function(){ res(r.result); };
         r.onerror = function(){ res(null); };
+        r.onblocked = function(){ res(null); };
       }catch(e){ res(null); }
     });
   }
@@ -571,18 +572,40 @@
     });
   }
   function isMedia(n){ return kindOf(n)!==""; }
+  /* 遍历文件夹（含子文件夹）：优先 entries()，不支持时退回 values()；深度上限 8 层 */
   function walkDir(dir, out, cb){
-    var p = dir.values();
-    function step(){
-      p.next().then(function(v){
-        if(v.done){ cb(out); return; }
-        var e = v.value;
-        if(e.kind==="file"){ if(isMedia(e.name)) out.push({name:e.name, kind:kindOf(e.name), size:0, handle:e}); }
-        else if(e.kind==="directory"){ walkDir(e, out, step); return; }
-        step();
-      }).catch(function(){ cb(out); });
+    var finished = false;
+    function done(){ if(finished) return; finished = true; cb(out); }
+    var tasks = [{d:dir, n:0}];
+    function nextDir(){
+      if(!tasks.length){ done(); return; }
+      var task = tasks.shift();
+      var iter = null;
+      try{
+        if(typeof task.d.entries === "function") iter = task.d.entries();
+        else if(typeof task.d.values === "function") iter = task.d.values();
+      }catch(e){ iter = null; }
+      if(!iter){ setTimeout(nextDir, 0); return; }
+      function step(){
+        var p;
+        try{ p = iter.next(); }catch(e){ nextDir(); return; }
+        Promise.resolve(p).then(function(v){
+          if(!v || v.done){ nextDir(); return; }
+          var name, h = v.value;
+          if(Array.isArray(h)){ name = h[0]; h = h[1]; } else if(h){ name = h.name; }
+          try{
+            if(h && h.kind === "file"){
+              if(isMedia(name)) out.push({name:name, kind:kindOf(name), size:0, handle:h});
+            }else if(h && h.kind === "directory" && task.n < 8){
+              tasks.push({d:h, n:task.n+1});
+            }
+          }catch(e){}
+          step();
+        }).catch(function(){ nextDir(); });
+      }
+      step();
     }
-    step();
+    nextDir();
   }
   function showHint(t){ document.getElementById("hint").textContent = t; }
   function readDirFiles(dir){
@@ -610,7 +633,7 @@
     }
   }
   /* 把一个文件夹的文件合并进列表（按 文件夹+文件名 去重，跳过用户已移除的） */
-  function appendDirFiles(source, files){
+  function appendDirFiles(source, files, force){
     var seen = {};
     for(var i=0;i<playlist.length;i++){ seen[(playlist[i].source||"")+"|"+playlist[i].name] = 1; }
     var added = 0;
@@ -618,7 +641,7 @@
       var f = files[j];
       var key = source + "|" + f.name;
       if(seen[key]) continue;
-      if(isHidden(key)) continue;
+      if(!force && isHidden(key)) continue;
       f.source = source;
       playlist.push(f);
       seen[key] = 1;
@@ -627,6 +650,32 @@
     renderList();
     if(cur<0 && playlist.length) updateNow();
     return added;
+  }
+  /* 用户重新选择这个文件夹＝想把里面的文件加回来：先清掉它们之前的“已移除”记录 */
+  function clearHiddenOfSource(source){
+    var h = getHidden(), keep = [];
+    for(var i=0;i<h.length;i++){ if(h[i].indexOf(source + "|") !== 0) keep.push(h[i]); }
+    var cleared = h.length - keep.length;
+    if(cleared){ setHidden(keep); refreshUndo(); }
+    return cleared;
+  }
+  /* 从文件夹读到的文件一开始没有大小，异步补齐（最多 200 个，补完统一刷新一次） */
+  function fillSizes(){
+    var todo = [];
+    for(var i=0;i<playlist.length && todo.length<200;i++){
+      if(playlist[i].handle && !playlist[i].size) todo.push(playlist[i]);
+    }
+    if(!todo.length) return;
+    var idx = 0;
+    function step(){
+      if(idx >= todo.length){ renderList(); return; }
+      var it = todo[idx++];
+      var g;
+      try{ g = it.handle.getFile(); }catch(e){ g = null; }
+      if(!g){ step(); return; }
+      Promise.resolve(g).then(function(f){ it.size = f.size; step(); }).catch(function(){ step(); });
+    }
+    step();
   }
   /* 记入已保存列表（同名文件夹视为同一个，换成最新句柄） */
   function addDirToSaved(dir){
@@ -651,10 +700,20 @@
       folderMode = true;
       refreshDirHint();
       readDirFiles(dir).then(function(files){
-        var added = appendDirFiles(dir.name, files);
-        showHint("已添加文件夹「"+dir.name+"」："+files.length+" 个可播放文件" +
-                 (added < files.length ? "（其中新增 "+added+" 个，其余已在列表中）" : ""));
+        if(!files.length){
+          refreshDirHint();
+          showHint("已保存文件夹「"+dir.name+"」，但里面没有找到可播放的音视频文件");
+          setErr("「"+dir.name+"」里没有 mp3 / mp4 / mkv 等可播放文件。\n（子文件夹里的文件也会识别）");
+          return;
+        }
+        var back = clearHiddenOfSource(dir.name);
+        var added = appendDirFiles(dir.name, files, true);
+        showHint("已添加文件夹「"+dir.name+"」：共 "+files.length+" 个可播放文件，本次新增 "+added+" 个" +
+                 (back ? "（并恢复之前移除的 "+back+" 个）" : ""));
         refreshDirHint();
+        fillSizes();
+      }).catch(function(e){
+        setErr("读取文件夹「"+dir.name+"」失败：" + ((e && (e.message || e.name)) || e));
       });
     }).catch(function(e){
       if(e && e.name!=="AbortError") setErr("选择文件夹失败："+(e.message||""));
