@@ -105,6 +105,10 @@
   #fileList li .fsrc { font-size:11px; color:#1a3a6c; background:#eef3fb; padding:1px 7px; border-radius:5px;
                        flex:none; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none; }
   #fileList li .fsrc.on { display:inline-block; }
+  #fileList li .fx { flex:none; width:26px; height:26px; line-height:1; border:none; border-radius:50%;
+                     background:#f2f3f5; color:#999; font-size:16px; cursor:pointer; padding:0; }
+  #fileList li .fx:hover { background:#fde8e8; color:#c62828; }
+  #fileList li .fx:active { transform:scale(.92); }
   .fkind.audio { background:#e6f4ea; color:#137333; }
   .fkind.video { background:#e8f0fe; color:#1a3a6c; }
   .empty { padding:34px 20px; text-align:center; color:#999; font-size:14px; }
@@ -165,7 +169,7 @@
     .media-top { display:flex; flex-direction:row; align-items:stretch; gap:12px; }
     .net-view { flex:none; height:80vh; }
     .media-top .vbox { flex:1; margin-top:0; aspect-ratio:16/9; align-self:flex-start; }
-    .media-top .vbox video { width:100%; height:100%; object-fit:contain; }
+    .media-top .vbox video { width:100%; height:100%; max-height:none; object-fit:contain; }
     .media-top .btn-row { flex-direction:column; margin-top:0; width:auto; flex:none; gap:10px; }
     .media-top .btn-row .big-btn { flex:1; min-height:64px; writing-mode:vertical-rl; text-orientation:sideways; font-size:16px; padding:12px 6px; }
     .media-top .btn-row .big-btn svg { display:none; }
@@ -252,6 +256,7 @@
     <div class="list-head">
       <span id="listCount">共 0 个文件</span>
       <span style="flex:1"></span>
+      <button id="undoDelBtn" style="display:none">恢复已移除</button>
       <button id="restoreDirBtn" style="display:none">恢复上次文件夹</button>
       <button id="clearBtn">清空列表</button>
     </div>
@@ -318,7 +323,8 @@
       var hasSrc = savedDirs.length > 1 && it.source;
       return '<li class="'+c+'" data-i="'+i+'"><span class="fkind '+k+'">'+t+'</span>'+
              '<span class="fsrc'+(hasSrc?" on":"")+'"></span>'+
-             '<span class="fname"></span><span class="fsize">'+fmtSize(it.size)+'</span></li>';
+             '<span class="fname"></span><span class="fsize">'+fmtSize(it.size)+'</span>'+
+             '<button class="fx" data-x="'+i+'" title="从列表移除">×</button></li>';
     }).join("");
     var lis = ul.querySelectorAll("li");
     for(var j=0;j<lis.length;j++){
@@ -326,7 +332,54 @@
       var se = lis[j].querySelector(".fsrc");
       if(se && playlist[j].source){ se.textContent = playlist[j].source; se.title = playlist[j].source; }
       lis[j].addEventListener("click", function(){ playAt(parseInt(this.getAttribute("data-i"),10)); });
+      var xb = lis[j].querySelector(".fx");
+      if(xb){
+        xb.addEventListener("click", function(ev){
+          ev.stopPropagation();
+          removeItem(parseInt(this.getAttribute("data-x"),10));
+        });
+      }
     }
+  }
+  /* 单项移除：同时记住，别在下次恢复文件夹时又冒出来 */
+  function removeItem(i){
+    if(i<0 || i>=playlist.length) return;
+    var it = playlist[i];
+    hideItem(it);
+    playlist.splice(i,1);
+    if(i === cur){
+      cur = -1;
+      if(player.src) URL.revokeObjectURL(player.src);
+      player.removeAttribute("src");
+      player.load();
+      document.getElementById("curName").textContent = "未选择文件";
+      document.getElementById("timeTxt").textContent = "00:00 / 00:00";
+      document.getElementById("seekBar").value = 0;
+      setErr(false);
+    }else if(i < cur){
+      cur--;
+    }
+    renderList();
+    refreshUndo();
+    showHint("已从列表移除「"+it.name+"」" + (it.source ? "，以后恢复该文件夹也不会再出现" : ""));
+  }
+  /* 已移除名单（localStorage，按 文件夹|文件名 记） */
+  var HIDE_KEY = "media_hidden_v1";
+  function getHidden(){ try{ return JSON.parse(localStorage.getItem(HIDE_KEY) || "[]"); }catch(e){ return []; } }
+  function setHidden(a){ try{ localStorage.setItem(HIDE_KEY, JSON.stringify(a)); }catch(e){} }
+  function isHidden(key){ return getHidden().indexOf(key) >= 0; }
+  function hideItem(it){
+    if(!it.source) return;
+    var key = it.source + "|" + it.name;
+    var h = getHidden();
+    if(h.indexOf(key) < 0){ h.push(key); setHidden(h); }
+  }
+  function refreshUndo(){
+    var btn = document.getElementById("undoDelBtn");
+    if(!btn) return;
+    var n = getHidden().length;
+    btn.style.display = n ? "" : "none";
+    btn.textContent = "恢复已移除（" + n + "）";
   }
   function addItems(items, autoPlay){
     for(var i=0;i<items.length;i++){ playlist.push(items[i]); }
@@ -345,6 +398,8 @@
     document.getElementById("timeTxt").textContent = "00:00 / 00:00";
     document.getElementById("seekBar").value = 0;
     setErr(false);
+    setHidden([]);            /* 清空=彻底重来，已移除名单一起清掉 */
+    refreshUndo();
     renderList();
   }
 
@@ -554,7 +609,7 @@
       btn.style.display = "none";
     }
   }
-  /* 把一个文件夹的文件合并进列表（按 文件夹+文件名 去重） */
+  /* 把一个文件夹的文件合并进列表（按 文件夹+文件名 去重，跳过用户已移除的） */
   function appendDirFiles(source, files){
     var seen = {};
     for(var i=0;i<playlist.length;i++){ seen[(playlist[i].source||"")+"|"+playlist[i].name] = 1; }
@@ -563,6 +618,7 @@
       var f = files[j];
       var key = source + "|" + f.name;
       if(seen[key]) continue;
+      if(isHidden(key)) continue;
       f.source = source;
       playlist.push(f);
       seen[key] = 1;
@@ -623,6 +679,25 @@
   });
 
   /* ===== 启动：恢复上次记住的所有文件夹（已授权的直接读，其余点一次恢复） ===== */
+  /* 分类：已授权 / 待授权（queryPermission 在部分浏览器返回 Promise，必须统一按 Promise 处理） */
+  function classifyDirs(list){
+    var granted = [], pending = [];
+    var chain = Promise.resolve();
+    list.forEach(function(d){
+      chain = chain.then(function(){
+        return new Promise(function(res){
+          try{
+            if(!d.handle || !d.handle.queryPermission){ pending.push(d); res(); return; }
+            Promise.resolve(d.handle.queryPermission({mode:"read"})).then(function(s){
+              if(s === "granted") granted.push(d); else pending.push(d);
+              res();
+            }).catch(function(){ pending.push(d); res(); });
+          }catch(e){ pending.push(d); res(); }
+        });
+      });
+    });
+    return chain.then(function(){ return {granted: granted, pending: pending}; });
+  }
   function restoreGranted(list){
     return Promise.all(list.map(function(d){
       return readDirFiles(d.handle).then(function(files){
@@ -634,22 +709,8 @@
     savedDirs = list || [];
     if(!savedDirs.length) return;
     refreshDirHint();
-    var granted = [], pending = [];
-    var chain = Promise.resolve();
-    savedDirs.forEach(function(d){
-      chain = chain.then(function(){
-        return new Promise(function(res){
-          try{
-            if(!d.handle.queryPermission){ granted.push(d); res(); return; }
-            Promise.resolve(d.handle.queryPermission({mode:"read"})).then(function(s){
-              if(s === "granted") granted.push(d); else pending.push(d);
-              res();
-            }).catch(function(){ pending.push(d); res(); });
-          }catch(e){ pending.push(d); res(); }
-        });
-      });
-    });
-    chain.then(function(){
+    classifyDirs(savedDirs).then(function(rs){
+      var granted = rs.granted, pending = rs.pending;
       pendingDirs = pending;
       refreshDirHint();
       restoreGranted(granted).then(function(){
@@ -680,6 +741,20 @@
           ? "已恢复 "+ok.length+" 个文件夹，共 "+playlist.length+" 个文件"
           : "未能获得文件夹访问权限，请重新点「选择文件夹」添加");
         refreshDirHint();
+      });
+    });
+  });
+
+  /* 恢复已移除：清空移除名单，再把已保存文件夹重新读一遍 */
+  document.getElementById("undoDelBtn").addEventListener("click", function(){
+    setHidden([]);
+    refreshUndo();
+    classifyDirs(savedDirs).then(function(rs){
+      return restoreGranted(rs.granted).then(function(){
+        renderList();
+        showHint(rs.granted.length
+          ? "已恢复被移除的文件（"+rs.granted.length+" 个文件夹重新读取）"
+          : "移除名单已清空，重新点「选择文件夹」即可把文件加回来");
       });
     });
   });
@@ -765,12 +840,13 @@
     var srcLocal = document.getElementById('srcLocal');
     var srcNet = document.getElementById('srcNet');
     if(mode === 'net'){ try{ player.pause(); }catch(e){} }
-    var sels = ['.media-top','.now','.controls','.list-panel','.hint'];
+    var sels = ['.media-top','.now','.controls','.list-panel','.hint','#dirHint'];
     for(var i=0;i<sels.length;i++){
       var el = document.querySelector(sels[i]);
       if(el) el.style.display = (mode === 'local') ? '' : 'none';
     }
     if(net) net.style.display = (mode === 'net') ? 'flex' : 'none';
+    if(mode === 'local' && typeof refreshDirHint === 'function') refreshDirHint();
     var netAdd = document.getElementById('netAdd');
     var netRefresh = document.getElementById('netRefresh');
     if(netAdd) netAdd.style.display = (mode === 'net') ? '' : 'none';
@@ -973,6 +1049,7 @@
   updateNow();
   updatePlayIcon();
   renderList();
+  refreshUndo();
 })();
 </script>
 </body>
