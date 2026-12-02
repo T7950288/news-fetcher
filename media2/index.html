@@ -94,12 +94,6 @@
                border-bottom:1px solid #eee; }
   .list-head span { font-size:13px; color:#666; }
   .list-head button { border:none; background:none; color:#a50e0e; font-size:13px; cursor:pointer; padding:6px; }
-  .list-actions { display:flex; align-items:center; gap:4px; flex:none; }
-  .list-head .restore { color:#1a3a6c; display:none; }
-  #fileList li .fdel { flex:none; width:28px; height:28px; border:none; border-radius:8px; background:transparent;
-                       color:#a50e0e; font-size:17px; line-height:1; cursor:pointer; padding:0; }
-  #fileList li .fdel:hover { background:#fdecec; }
-  #fileList li .fdel:active { background:#f8dcdc; }
   #fileList { list-style:none; max-height:52vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
   #fileList li { display:flex; align-items:center; gap:10px; padding:13px 14px; border-bottom:1px solid #f3f4f6;
                  cursor:pointer; }
@@ -108,16 +102,18 @@
   #fileList li .fname { flex:1; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #fileList li .fsize { font-size:11px; color:#999; flex:none; }
   #fileList li .fkind { font-size:11px; padding:2px 7px; border-radius:6px; flex:none; }
+  #fileList li .fsrc { font-size:11px; color:#1a3a6c; background:#eef3fb; padding:1px 7px; border-radius:5px;
+                       flex:none; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:none; }
+  #fileList li .fsrc.on { display:inline-block; }
   .fkind.audio { background:#e6f4ea; color:#137333; }
   .fkind.video { background:#e8f0fe; color:#1a3a6c; }
   .empty { padding:34px 20px; text-align:center; color:#999; font-size:14px; }
   .empty p { margin-top:6px; font-size:12px; color:#bbb; }
   .hint { margin-top:10px; font-size:12px; color:#888; text-align:center; }
   .hint b { color:#1a3a6c; }
-  .toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,8px); background:rgba(20,20,20,.86);
-           color:#fff; font-size:13px; padding:9px 16px; border-radius:20px; max-width:82vw; text-align:center;
-           opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:9999; }
-  .toast.show { opacity:1; transform:translate(-50%,0); }
+  .hint .mini { margin-left:8px; border:1px solid #1a3a6c; background:#fff; color:#1a3a6c;
+                font-size:12px; padding:2px 10px; border-radius:12px; cursor:pointer; }
+  .hint .mini:active { background:#eef3fb; }
   /* 手机端：更宽的可点区域 */
   @media (max-width:768px){
     .site-header { padding:12px 14px; }
@@ -161,7 +157,6 @@
     .txt-btn { padding:5px 10px; font-size:12px; white-space:nowrap; flex:none; }
     #fileList li { padding:15px 14px; }
     #fileList li .fname { font-size:15px; }
-    #fileList li .fdel { display:none; }   /* 单项删除仅电脑端使用，手机端保持原样 */
   }
   /* 电脑端：视频左侧顶格、按钮竖排右侧、名称栏隐藏，一屏内看全 */
   @media (min-width:769px){
@@ -169,10 +164,10 @@
     .now { display:none; }
     .media-top { display:flex; flex-direction:row; align-items:stretch; gap:12px; }
     .net-view { flex:none; height:80vh; }
-    .media-top .vbox { flex:1; margin-top:0; height:calc(100vh - 300px); height:calc(100dvh - 300px); min-height:380px; align-self:flex-start; }
-    .media-top .vbox video { width:100%; height:100%; object-fit:contain; max-height:none; }
+    .media-top .vbox { flex:1; margin-top:0; aspect-ratio:16/9; align-self:flex-start; }
+    .media-top .vbox video { width:100%; height:100%; object-fit:contain; }
     .media-top .btn-row { flex-direction:column; margin-top:0; width:auto; flex:none; gap:10px; }
-    .media-top .btn-row .big-btn { flex:0 0 auto; min-height:64px; writing-mode:vertical-rl; text-orientation:sideways; font-size:16px; padding:12px 6px; }
+    .media-top .btn-row .big-btn { flex:1; min-height:64px; writing-mode:vertical-rl; text-orientation:sideways; font-size:16px; padding:12px 6px; }
     .media-top .btn-row .big-btn svg { display:none; }
     .controls { margin-top:8px; }
     .list-panel { margin-top:8px; }
@@ -256,17 +251,18 @@
   <div class="list-panel" id="listPanel">
     <div class="list-head">
       <span id="listCount">共 0 个文件</span>
-      <div class="list-actions">
-        <button id="restoreBtn" class="restore" type="button" title="恢复已移除的文件显示（不涉及硬盘文件）">恢复</button>
-        <button id="clearBtn">清空列表</button>
-      </div>
+      <button id="clearBtn">清空列表</button>
     </div>
     <ul id="fileList"></ul>
   </div>
 
   <div class="hint" id="hint">
-    电脑端：点「<b>选择文件夹</b>」授权后自动记住位置，下次打开直接可用<br>
+    电脑端：可多次点「<b>选择文件夹</b>」添加多个文件夹，已添加的会自动保存<br>
     手机端：点「<b>选择文件</b>」从手机存储里选音乐或视频（每次需手动选择）
+  </div>
+  <div class="hint" id="dirHint" style="display:none">
+    已保存 <b id="dirCount">0</b> 个文件夹：<span id="dirNames"></span>
+    <button class="mini" id="restoreBtn" style="display:none">恢复上次文件夹</button>
   </div>
 </div>
 
@@ -277,30 +273,12 @@
   "use strict";
   var player = document.getElementById("player");
   var errBox = document.getElementById("errBox");
-  var playlist = [];   // {name, kind, size, handle 或 file}
+  var playlist = [];   // {name, kind, size, handle 或 file, source 所属文件夹名}
   var cur = -1;
   var loopMode = "list"; // off / one / list
   var folderMode = false;
-
-  /* 电脑端：被单独移除的文件名（只从列表隐藏，绝不删除硬盘文件） */
-  var HIDE_KEY = "media_hidden_v1";
-  var hiddenNames = {};
-  var lastDir = null;
-  function loadHidden(){
-    try{
-      var raw = localStorage.getItem(HIDE_KEY);
-      hiddenNames = raw ? (JSON.parse(raw) || {}) : {};
-    }catch(e){ hiddenNames = {}; }
-  }
-  function saveHidden(){
-    try{ localStorage.setItem(HIDE_KEY, JSON.stringify(hiddenNames)); }catch(e){}
-  }
-  function hiddenCount(){
-    var n = 0;
-    for(var k in hiddenNames){ if(hiddenNames.hasOwnProperty(k)) n++; }
-    return n;
-  }
-  loadHidden();
+  var savedDirs = [];   // [{name, handle}] 已保存的文件夹（可多个）
+  var pendingDirs = []; // 上次记住但当前需要重新授权的文件夹
 
   var AUDIO_EXT = ["mp3","wav","flac","m4a","aac","ogg","opus","wma","ape","amr"];
   var VIDEO_EXT = ["mp4","webm","mkv","mov","avi","m4v","ts","m2ts","flv","3gp","mpg","mpeg"];
@@ -324,27 +302,6 @@
     return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;
   }
 
-  /* 轻提示条（不打断播放） */
-  var toastEl = null, toastTimer = null;
-  function toast(msg){
-    if(!toastEl){
-      toastEl = document.createElement("div");
-      toastEl.className = "toast";
-      document.body.appendChild(toastEl);
-    }
-    toastEl.textContent = msg;
-    toastEl.className = "toast show";
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toastEl.className = "toast"; }, 2400);
-  }
-  function renderRestore(){
-    var btn = document.getElementById("restoreBtn");
-    if(!btn) return;
-    var n = hiddenCount();
-    btn.style.display = n ? "inline-block" : "none";
-    btn.textContent = n ? ("恢复 " + n + " 个") : "恢复";
-  }
-
   /* ===== 播放列表 ===== */
   function renderList(){
     var ul = document.getElementById("fileList");
@@ -357,21 +314,18 @@
       var c = i===cur ? "cur" : "";
       var k = it.kind==="audio" ? "audio" : "video";
       var t = it.kind==="audio" ? "音乐" : "视频";
+      var hasSrc = savedDirs.length > 1 && it.source;
       return '<li class="'+c+'" data-i="'+i+'"><span class="fkind '+k+'">'+t+'</span>'+
-             '<span class="fname"></span><span class="fsize">'+fmtSize(it.size)+'</span>'+
-             '<button class="fdel" type="button" title="从列表移除（不删除硬盘文件）">×</button></li>';
+             '<span class="fsrc'+(hasSrc?" on":"")+'"></span>'+
+             '<span class="fname"></span><span class="fsize">'+fmtSize(it.size)+'</span></li>';
     }).join("");
     var lis = ul.querySelectorAll("li");
     for(var j=0;j<lis.length;j++){
       lis[j].querySelector(".fname").textContent = playlist[j].name;
+      var se = lis[j].querySelector(".fsrc");
+      if(se && playlist[j].source){ se.textContent = playlist[j].source; se.title = playlist[j].source; }
       lis[j].addEventListener("click", function(){ playAt(parseInt(this.getAttribute("data-i"),10)); });
-      var del = lis[j].querySelector(".fdel");
-      if(del) del.addEventListener("click", function(ev){
-        ev.stopPropagation();
-        removeItem(parseInt(this.parentNode.getAttribute("data-i"),10));
-      });
     }
-    renderRestore();
   }
   function addItems(items, autoPlay){
     for(var i=0;i<items.length;i++){ playlist.push(items[i]); }
@@ -393,34 +347,6 @@
     renderList();
   }
 
-  /* 电脑端：单个文件从列表移除（只动列表，不删除硬盘文件；下次读取文件夹也不再出现） */
-  function removeItem(i){
-    if(i<0 || i>=playlist.length) return;
-    var it = playlist[i];
-    if(!confirm("从播放列表移除「"+it.name+"」？\n（只从列表移除，不会删除硬盘上的文件）")) return;
-    hiddenNames[it.name] = 1;
-    saveHidden();
-    var wasCur = (i === cur);
-    playlist.splice(i,1);
-    if(wasCur){
-      try{ player.pause(); }catch(e){}
-      var oldUrl = player.src;
-      player.removeAttribute("src");
-      try{ player.load(); }catch(e){}
-      if(oldUrl) setTimeout(function(){ URL.revokeObjectURL(oldUrl); }, 300);
-      document.getElementById("timeTxt").textContent = "00:00 / 00:00";
-      document.getElementById("seekBar").value = 0;
-      setErr(false);
-      cur = -1;
-      updateNow();
-      updatePlayIcon();
-    } else if(cur > i){
-      cur = cur - 1;   /* 当前播放项索引前移，仍在播的还是同一首 */
-    }
-    renderList();
-    toast("已从列表移除「"+it.name+"」，可点「恢复」找回");
-  }
-
   /* ===== 播放 ===== */
   function playAt(i){
     if(i<0 || i>=playlist.length) return;
@@ -432,29 +358,9 @@
     document.getElementById("curKind").className = "badge " + it.kind;
     var done = function(f){
       if(!f) return;
-      /* 点击播放即恢复音频上下文(增益模式下挂起会拒播, 表现为点两次才播/切歌不播) */
-      if(audioCtx && audioCtx.state === "suspended"){ audioCtx.resume().catch(function(){}); }
-      var mobile = window.innerWidth < 769;
-      var oldUrl = player.src;
-      if(mobile && oldUrl){
-        /* 手机端播放中切歌: 先干净卸载旧媒体再加载新源, 规避移动浏览器切源拒播 */
-        if(!player.paused) player.pause();
-        player.removeAttribute('src');
-        try{ player.load(); }catch(e){}
-        setTimeout(function(){ URL.revokeObjectURL(oldUrl); }, 500);
-      } else if(oldUrl){
-        URL.revokeObjectURL(oldUrl);
-      }
+      if(player.src) URL.revokeObjectURL(player.src);
       player.src = URL.createObjectURL(f);
-      var attempts = 0;
-      function tryPlay(){
-        attempts++;
-        player.play().catch(function(){
-          /* 若首次 play 被拒(音频上下文刚恢复等), 自动重试, 最多 3 次 */
-          if(attempts < 3) setTimeout(tryPlay, 120);
-        });
-      }
-      tryPlay();
+      player.play().catch(function(){});
     };
     if(it.handle){
       it.handle.getFile().then(done).catch(function(){ setErr("无法读取文件：「"+it.name+"」"); });
@@ -495,7 +401,6 @@
 
   /* ===== 事件绑定 ===== */
   document.getElementById("playBtn").addEventListener("click", function(){
-    if(audioCtx && audioCtx.state === "suspended"){ audioCtx.resume().catch(function(){}); }
     if(!player.src){ if(playlist.length) playAt(cur>=0?cur:0); return; }
     if(player.paused) player.play().catch(function(){});
     else player.pause();
@@ -525,14 +430,8 @@
     document.getElementById("timeTxt").textContent = fmtT(player.currentTime)+" / "+fmtT(player.duration);
   });
   document.getElementById("volBar").addEventListener("input", function(){
-    var v = parseInt(this.value, 10) || 0;
-    if(gainNode){
-      player.volume = 1;
-      gainNode.gain.value = v / 100;
-    } else {
-      player.volume = Math.min(1, v / 100);
-    }
-    player.muted = v <= 0;
+    player.volume = this.value/100;
+    player.muted = this.value<=0;
   });
   var pipBtn = document.getElementById("pipBtn");
   if(pipBtn){
@@ -568,57 +467,51 @@
     if(playlist.length && !confirm("清空当前文件列表？")) return;
     clearList();
   });
-  document.getElementById("restoreBtn").addEventListener("click", function(){
-    var n = hiddenCount();
-    if(!n) return;
-    var tip = lastDir
-      ? "恢复这 " + n + " 个已移除文件的显示？\n（会重新读取文件夹，正在播放的会停止；不涉及硬盘文件）"
-      : "恢复这 " + n + " 个已移除文件的显示？\n（只恢复列表显示，不涉及硬盘文件）";
-    if(!confirm(tip)) return;
-    hiddenNames = {};
-    saveHidden();
-    if(lastDir){
-      clearList();
-      loadFromDir(lastDir);
-      toast("已恢复显示，正在重新读取文件夹…");
-    }else{
-      renderList();
-      toast("已恢复 " + n + " 个文件，重新读取文件夹后即可看到");
-    }
-  });
 
-  /* ===== 电脑端：选择文件夹（File System Access，自动记住） ===== */
-  function idbGet(){
+  /* ===== 电脑端：选择文件夹（File System Access，支持多个文件夹并自动记住） ===== */
+  function idbOpen(){
     return new Promise(function(res){
       try{
-        var r = indexedDB.open("media_dir_v1", 1);
-        r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); };
-        r.onsuccess = function(){
+        var r = indexedDB.open("media_dir_v1", 2);
+        r.onupgradeneeded = function(){
           var db = r.result;
-          if(!db.objectStoreNames.contains("kv")){ res(null); return; }
-          var tx = db.transaction("kv","readonly");
-          var g = tx.objectStore("kv").get("dir");
-          g.onsuccess = function(){ res(g.result||null); };
-          g.onerror = function(){ res(null); };
+          if(!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
         };
+        r.onsuccess = function(){ res(r.result); };
         r.onerror = function(){ res(null); };
       }catch(e){ res(null); }
     });
   }
-  function idbSet(handle){
-    return new Promise(function(res){
-      try{
-        var r = indexedDB.open("media_dir_v1", 1);
-        r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); };
-        r.onsuccess = function(){
-          var db = r.result;
+  /* 读取已保存的文件夹数组；兼容旧版只存一个的 "dir" */
+  function idbGetDirs(){
+    return idbOpen().then(function(db){
+      if(!db) return [];
+      return new Promise(function(res){
+        try{
+          var st = db.transaction("kv","readonly").objectStore("kv");
+          var g = st.get("dirs");
+          g.onsuccess = function(){
+            if(Array.isArray(g.result)){ res(g.result); return; }
+            var g2 = st.get("dir");
+            g2.onsuccess = function(){ res(g2.result ? [{name:g2.result.name, handle:g2.result}] : []); };
+            g2.onerror = function(){ res([]); };
+          };
+          g.onerror = function(){ res([]); };
+        }catch(e){ res([]); }
+      });
+    });
+  }
+  function idbSetDirs(list){
+    return idbOpen().then(function(db){
+      if(!db) return false;
+      return new Promise(function(res){
+        try{
           var tx = db.transaction("kv","readwrite");
-          tx.objectStore("kv").put(handle, "dir");
+          tx.objectStore("kv").put(list, "dirs");
           tx.oncomplete = function(){ res(true); };
           tx.onerror = function(){ res(false); };
-        };
-        r.onerror = function(){ res(false); };
-      }catch(e){ res(false); }
+        }catch(e){ res(false); }
+      });
     });
   }
   function isMedia(n){ return kindOf(n)!==""; }
@@ -636,17 +529,54 @@
     step();
   }
   function showHint(t){ document.getElementById("hint").textContent = t; }
-  async function loadFromDir(dir){
-    lastDir = dir;
-    var out = [];
-    walkDir(dir, out, function(files){
-      var shown = files.filter(function(f){ return !hiddenNames[f.name]; });
-      var skipped = files.length - shown.length;
-      shown.sort(function(a,b){ return a.name.localeCompare(b.name,"zh"); });
-      addItems(shown, false);
-      folderMode = true;
-      showHint("已读取文件夹："+dir.name+"（"+shown.length+" 个音乐/视频文件"+(skipped? "，已移除 "+skipped+" 个" : "")+"）");
+  function readDirFiles(dir){
+    return new Promise(function(res){
+      var out = [];
+      walkDir(dir, out, function(files){
+        files.sort(function(a,b){ return a.name.localeCompare(b.name,"zh"); });
+        res(files);
+      });
     });
+  }
+  /* 已保存文件夹的提示行 */
+  function refreshDirHint(){
+    var box = document.getElementById("dirHint");
+    if(!savedDirs.length){ box.style.display = "none"; return; }
+    box.style.display = "";
+    document.getElementById("dirCount").textContent = savedDirs.length;
+    document.getElementById("dirNames").textContent = savedDirs.map(function(d){ return d.name; }).join("、");
+    var btn = document.getElementById("restoreBtn");
+    if(pendingDirs.length){
+      btn.style.display = "";
+      btn.textContent = "恢复上次文件夹（"+pendingDirs.length+"）";
+    }else{
+      btn.style.display = "none";
+    }
+  }
+  /* 把一个文件夹的文件合并进列表（按 文件夹+文件名 去重） */
+  function appendDirFiles(source, files){
+    var seen = {};
+    for(var i=0;i<playlist.length;i++){ seen[(playlist[i].source||"")+"|"+playlist[i].name] = 1; }
+    var added = 0;
+    for(var j=0;j<files.length;j++){
+      var f = files[j];
+      var key = source + "|" + f.name;
+      if(seen[key]) continue;
+      f.source = source;
+      playlist.push(f);
+      seen[key] = 1;
+      added++;
+    }
+    renderList();
+    if(cur<0 && playlist.length) updateNow();
+    return added;
+  }
+  /* 记入已保存列表（同名文件夹视为同一个，换成最新句柄） */
+  function addDirToSaved(dir){
+    for(var i=0;i<savedDirs.length;i++){
+      if(savedDirs[i].name === dir.name){ savedDirs[i] = {name:dir.name, handle:dir}; return; }
+    }
+    savedDirs.push({name:dir.name, handle:dir});
   }
   var isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   document.getElementById("pickFolderBtn").addEventListener("click", function(){
@@ -659,8 +589,16 @@
       return;
     }
     window.showDirectoryPicker({id:"media-dir", mode:"read"}).then(function(dir){
-      idbSet(dir);
-      loadFromDir(dir, true);
+      addDirToSaved(dir);
+      idbSetDirs(savedDirs);
+      folderMode = true;
+      refreshDirHint();
+      readDirFiles(dir).then(function(files){
+        var added = appendDirFiles(dir.name, files);
+        showHint("已添加文件夹「"+dir.name+"」："+files.length+" 个可播放文件" +
+                 (added < files.length ? "（其中新增 "+added+" 个，其余已在列表中）" : ""));
+        refreshDirHint();
+      });
     }).catch(function(e){
       if(e && e.name!=="AbortError") setErr("选择文件夹失败："+(e.message||""));
     });
@@ -677,39 +615,72 @@
       if(k) items.push({name:f.name, kind:k, size:f.size, file:f});
     }
     if(!items.length){ setErr("未识别到音乐/视频文件（支持常见格式）"); return; }
-    var startIdx = playlist.length;
     addItems(items, true);
     folderMode = false;
     showHint("已添加 "+items.length+" 个文件");
     fileInput.value = "";
-    /* 手机端: 选一个播一个——每次选择后自动播放新添加的文件(电脑端保持原逻辑) */
-    if(window.innerWidth < 769 && startIdx > 0 && playlist.length){
-      playAt(startIdx);
-    }
   });
 
-  /* ===== 启动：尝试恢复上次的文件夹（权限被回收时自动请求重新授权） ===== */
-  idbGet().then(function(handle){
-    if(!handle) return;
-    function tryRestore(){
-      try{
-        if(handle.queryPermission && handle.queryPermission({mode:"read"})==="granted"){
-          loadFromDir(handle);
-          return;
+  /* ===== 启动：恢复上次记住的所有文件夹（已授权的直接读，其余点一次恢复） ===== */
+  function restoreGranted(list){
+    return Promise.all(list.map(function(d){
+      return readDirFiles(d.handle).then(function(files){
+        appendDirFiles(d.name, files);
+      }).catch(function(){});
+    }));
+  }
+  idbGetDirs().then(function(list){
+    savedDirs = list || [];
+    if(!savedDirs.length) return;
+    refreshDirHint();
+    var granted = [], pending = [];
+    var chain = Promise.resolve();
+    savedDirs.forEach(function(d){
+      chain = chain.then(function(){
+        return new Promise(function(res){
+          try{
+            if(!d.handle.queryPermission){ granted.push(d); res(); return; }
+            Promise.resolve(d.handle.queryPermission({mode:"read"})).then(function(s){
+              if(s === "granted") granted.push(d); else pending.push(d);
+              res();
+            }).catch(function(){ pending.push(d); res(); });
+          }catch(e){ pending.push(d); res(); }
+        });
+      });
+    });
+    chain.then(function(){
+      pendingDirs = pending;
+      refreshDirHint();
+      restoreGranted(granted).then(function(){
+        if(playlist.length){
+          showHint("已恢复 "+granted.length+" 个文件夹，共 "+playlist.length+" 个文件");
         }
-        if(handle.requestPermission){
-          handle.requestPermission({mode:"read"}).then(function(s){
-            if(s==="granted") loadFromDir(handle);
-            else showHint("上次的文件夹需重新授权：点「选择文件夹」即可（会自动定位上次位置）");
-          }).catch(function(){
-            showHint("上次的文件夹需重新授权：点「选择文件夹」即可（会自动定位上次位置）");
-          });
+        if(pendingDirs.length){
+          document.getElementById("hint").textContent =
+            "上次有 "+pendingDirs.length+" 个文件夹需要重新授权，点下面「恢复上次文件夹」即可";
         }
-      }catch(e){
-        showHint("上次的文件夹需重新授权：点「选择文件夹」即可（会自动定位上次位置）");
-      }
-    }
-    tryRestore();
+      });
+    });
+  });
+  document.getElementById("restoreBtn").addEventListener("click", function(){
+    var todo = pendingDirs.slice();
+    if(!todo.length) return;
+    var reqs = todo.map(function(d){
+      try{ return Promise.resolve(d.handle.requestPermission({mode:"read"})); }
+      catch(e){ return Promise.resolve("denied"); }
+    });
+    Promise.all(reqs).then(function(results){
+      var ok = [];
+      for(var i=0;i<results.length;i++){ if(results[i]==="granted") ok.push(todo[i]); }
+      pendingDirs = pendingDirs.filter(function(d){ return ok.indexOf(d) < 0; });
+      refreshDirHint();
+      restoreGranted(ok).then(function(){
+        showHint(ok.length
+          ? "已恢复 "+ok.length+" 个文件夹，共 "+playlist.length+" 个文件"
+          : "未能获得文件夹访问权限，请重新点「选择文件夹」添加");
+        refreshDirHint();
+      });
+    });
   });
 
   /* 嵌入主页时隐藏本页抬头（主页已有蓝色导航行） */
@@ -725,7 +696,7 @@
     row.style.height = h + 'px';
     var btns = row.querySelectorAll('.big-btn');
     if(btns.length){
-      var bh = Math.max(64, Math.min(280, Math.round((h - 10 * (btns.length - 1)) / btns.length)));
+      var bh = Math.max(64, Math.round((h - 10 * (btns.length - 1)) / btns.length));
       for(var i=0;i<btns.length;i++){ btns[i].style.height = bh + 'px'; }
     }
   }
@@ -783,25 +754,6 @@
     setTimeout(syncBtnHeight, 60);
   }
   player.volume = 1;
-  /* 桌面端音量增益：音量条上限提到 200%（最多放大 2 倍；手机端保持 100% 原样）
-     原理: video 音频经 AudioContext 增益节点输出, gain 可大于 1 */
-  var audioCtx = null, gainNode = null;
-  var volBarEl = document.getElementById("volBar");
-  if(window.innerWidth >= 769 && (window.AudioContext || window.webkitAudioContext)){
-    try{
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      gainNode = audioCtx.createGain();
-      gainNode.gain.value = 1;
-      var mediaSrc = audioCtx.createMediaElementSource(player);
-      mediaSrc.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      if(volBarEl){
-        volBarEl.max = 200;
-        volBarEl.value = 200;      /* 默认即最大音量(2 倍), 用户可手动调小 */
-        gainNode.gain.value = 2;
-      }
-    }catch(e){ audioCtx = null; gainNode = null; }
-  }
   window.addEventListener('load', function(){ layoutAll(); });
   window.addEventListener('resize', function(){ layoutAll(); });
   setTimeout(layoutAll, 300);
